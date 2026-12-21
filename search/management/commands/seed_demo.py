@@ -1,0 +1,316 @@
+from decimal import Decimal
+from django.core.management.base import BaseCommand
+from django.utils.text import slugify
+
+from search.models import Product
+
+CATALOG_GROUPS = [
+    (
+        "Electronics",
+        [
+            ("Wireless Ergonomic Mouse", "49.99"),
+            ("Wireless Vertical Mouse", "54.00"),
+            ("Wireless Gaming Mouse", "79.50"),
+            ("Wired Optical Mouse", "18.99"),
+            ("Compact Travel Mouse", "24.50"),
+            ("Mechanical Keyboard 75%", "119.00"),
+            ("Wireless Mechanical Keyboard", "139.00"),
+            ("Low-Profile Bluetooth Keyboard", "89.99"),
+            ("Numeric Keypad Wireless", "29.00"),
+            ("USB-C 7-in-1 Hub", "44.99"),
+            ("USB-C 100W GaN Charger", "59.00"),
+            ("USB-C Braided Cable 2m", "14.99"),
+            ("USB-C to HDMI 4K Adapter", "21.50"),
+            ("4K Webcam with Dual Mic", "84.00"),
+            ("1080p Streaming Webcam", "49.00"),
+            ("Portable SSD 1TB", "99.99"),
+            ("Portable SSD 2TB", "169.00"),
+            ("27-inch 4K IPS Monitor", "349.00"),
+            ("Monitor Light Bar LED", "45.00"),
+            ("Smart Plug Wi-Fi 4-Pack", "32.00"),
+            ("Qi2 Magnetic Wireless Charger", "39.99"),
+            ("Power Bank 20000mAh USB-C", "49.50"),
+            ("Thunderbolt 4 Dock", "219.00"),
+            ("SD Card Reader UHS-II", "22.00"),
+            ("Laptop Cooling Pad", "34.99"),
+        ],
+    ),
+    (
+        "Audio",
+        [
+            ("Wireless Noise-Canceling Headphones", "199.00"),
+            ("Studio Over-Ear Headphones", "149.00"),
+            ("True Wireless Earbuds Pro", "129.00"),
+            ("Open-Ear Sport Earbuds", "89.00"),
+            ("Bluetooth Portable Speaker", "64.99"),
+            ("Compact Desk Soundbar", "79.00"),
+            ("USB Condenser Microphone", "69.50"),
+            ("Podcast Boom Arm Stand", "38.00"),
+            ("Pop Filter Mesh Shield", "12.99"),
+            ("Audio Interface 2-Channel", "129.00"),
+            ("Studio Monitor Speakers Pair", "189.00"),
+            ("In-Ear Wired Monitors", "39.00"),
+            ("Wireless Lavalier Mic Kit", "74.00"),
+            ("Headphone Desk Hanger", "16.50"),
+            ("Replacement Memory Foam Ear Pads", "19.99"),
+            ("Digital Voice Recorder", "52.00"),
+            ("Vinyl Turntable Belt-Drive", "179.00"),
+            ("DAC Headphone Amplifier", "95.00"),
+            ("Acoustic Foam Panels 12-Pack", "28.00"),
+            ("Braided Aux Cable 1.5m", "9.99"),
+            ("Travel Hard Case for Headphones", "21.00"),
+            ("Shower Waterproof Speaker", "29.99"),
+            ("Karaoke Wireless Microphone", "34.00"),
+            ("Hi-Fi Bookshelf Speakers", "229.00"),
+            ("MIDI Controller 25-Key", "99.00"),
+        ],
+    ),
+    (
+        "Desk & Office",
+        [
+            ("Aluminum Laptop Stand", "36.00"),
+            ("Dual Monitor Arm Mount", "89.00"),
+            ("Adjustable Standing Desk Frame", "299.00"),
+            ("Wool Felt Desk Mat", "29.99"),
+            ("Leather Desk Pad Large", "34.50"),
+            ("Architect LED Desk Lamp", "58.00"),
+            ("Minimalist Task Lamp", "42.00"),
+            ("Cable Management Tray Under-Desk", "27.00"),
+            ("Silicone Cable Clips 6-Pack", "11.50"),
+            ("Ergonomic Mesh Office Chair", "259.00"),
+            ("Memory Foam Seat Cushion", "32.00"),
+            ("Footrest Under-Desk Ergonomic", "28.50"),
+            ("Bamboo Monitor Riser", "39.00"),
+            ("Acrylic Pen Holder Organizer", "14.50"),
+            ("Magnetic Whiteboard 24x36", "49.00"),
+            ("Dry Erase Markers Fine Tip", "11.99"),
+            ("Hardcover Dotted Notebook A5", "16.00"),
+            ("Fountain Pen Matte Black", "28.00"),
+            ("Brass Ballpoint Pen", "24.00"),
+            ("Desktop Document Tray 3-Tier", "31.00"),
+            ("Label Maker Bluetooth", "35.00"),
+            ("Paper Shredder Cross-Cut", "64.00"),
+            ("Desk Calendar Wooden Block", "18.50"),
+            ("Blue Light Blocking Glasses", "26.00"),
+            ("Wrist Rest Mechanical Keyboard", "22.00"),
+        ],
+    ),
+    (
+        "Home & Kitchen",
+        [
+            ("Pour-Over Coffee Kettle", "54.00"),
+            ("Burr Coffee Grinder Manual", "48.00"),
+            ("Electric Milk Frother", "24.99"),
+            ("Double-Wall Espresso Cups", "22.00"),
+            ("French Press Stainless Steel", "36.50"),
+            ("Digital Kitchen Scale", "19.99"),
+            ("Cast Iron Skillet 10-inch", "44.00"),
+            ("Chef Knife 8-inch Forged", "69.00"),
+            ("End-Grain Cutting Board", "46.00"),
+            ("Glass Food Storage Containers", "38.00"),
+            ("Insulated Water Bottle 32oz", "29.00"),
+            ("Travel Coffee Tumbler 16oz", "24.50"),
+            ("Air Fryer 5-Quart Digital", "89.00"),
+            ("Electric Tea Kettle 1.7L", "49.99"),
+            ("Ceramic Dinnerware Set 12pc", "78.00"),
+            ("Linen Kitchen Towels 4-Pack", "21.00"),
+            ("Silicone Baking Mats Set", "16.50"),
+            ("Magnetic Spice Jars 12-Pack", "32.00"),
+            ("Smart Air Purifier HEPA", "119.00"),
+            ("Ultrasonic Aroma Diffuser", "29.50"),
+            ("Weighted Blanket 15lb Cotton", "74.00"),
+            ("Linen Throw Pillow Cover", "23.00"),
+            ("Motion Sensor Night Light", "15.99"),
+            ("Cordless Handheld Vacuum", "68.00"),
+            ("Bamboo Bath Caddy Tray", "34.00"),
+        ],
+    ),
+    (
+        "Fitness & Outdoors",
+        [
+            ("Non-Slip Yoga Mat 6mm", "38.00"),
+            ("Cork Yoga Block Pair", "24.00"),
+            ("Adjustable Dumbbell 25lb", "79.00"),
+            ("Resistance Bands Set 5-Level", "22.50"),
+            ("Kettlebell Cast Iron 16kg", "52.00"),
+            ("Foam Roller High-Density", "26.00"),
+            ("Speed Jump Rope Steel", "15.00"),
+            ("Pull-Up Bar Doorway", "34.99"),
+            ("Gym Duffel Bag 40L", "49.00"),
+            ("Microfiber Gym Towel 2-Pack", "18.00"),
+            ("Running Waist Pack", "19.50"),
+            ("Insulated Flask 24oz", "26.00"),
+            ("Trekking Poles Carbon Pair", "64.00"),
+            ("Rechargeable Headlamp 500lm", "29.00"),
+            ("Ultralight Camping Hammock", "42.00"),
+            ("Dry Bag Waterproof 20L", "23.50"),
+            ("Portable Camp Stove", "31.00"),
+            ("Stainless Camping Mug", "14.99"),
+            ("Bike Phone Mount Aluminum", "21.00"),
+            ("Cycling Helmet Ventilated", "58.00"),
+            ("Massage Gun Deep Tissue", "89.00"),
+            ("Grip Strength Trainer", "13.50"),
+            ("Ankle Weights 5lb Pair", "24.50"),
+            ("Ab Roller Wheel Kit", "21.99"),
+            ("First Aid Trail Kit", "27.00"),
+        ],
+    ),
+    (
+        "Apparel & Carry",
+        [
+            ("Everyday Canvas Backpack 20L", "68.00"),
+            ("Waterproof Commuter Backpack", "94.00"),
+            ("Tech Sling Bag Compact", "48.00"),
+            ("Leather Cardholder Wallet", "32.00"),
+            ("RFID Blocking Bifold Wallet", "36.00"),
+            ("Merino Wool Crewneck Sweater", "88.00"),
+            ("Heavyweight Cotton Hoodie", "62.00"),
+            ("Lightweight Rain Jacket", "95.00"),
+            ("Quilted Packable Vest", "74.00"),
+            ("Stretch Chino Pants", "58.00"),
+            ("Organic Cotton T-Shirt 3-Pack", "39.00"),
+            ("Merino Wool Hiking Socks", "22.00"),
+            ("Ribbed Knit Beanie", "19.00"),
+            ("Structured Baseball Cap", "24.00"),
+            ("Polarized Classic Sunglasses", "45.00"),
+            ("Canvas Weekender Bag", "89.00"),
+            ("Compression Packing Cubes", "28.00"),
+            ("Leather Belt Full-Grain", "42.00"),
+            ("Minimalist Analog Watch", "115.00"),
+            ("Nylon Watch Strap 20mm", "16.00"),
+            ("Laptop Sleeve 14-inch Felt", "25.00"),
+            ("Laptop Sleeve 16-inch Padded", "29.00"),
+            ("Travel Passport Organizer", "27.00"),
+            ("Compact Windproof Umbrella", "26.00"),
+            ("Canvas Tote Bag Heavy", "24.00"),
+        ],
+    ),
+    (
+        "Photography & Creators",
+        [
+            ("Carbon Fiber Travel Tripod", "129.00"),
+            ("Flexible Mini Tripod", "24.00"),
+            ("RGB Video Light Panel", "49.00"),
+            ("Ring Light 10-inch Desk", "34.00"),
+            ("Camera Wrist Strap Leather", "28.00"),
+            ("Peak Padded Camera Insert", "42.00"),
+            ("Lens Cleaning Kit Pro", "16.00"),
+            ("ND Filter Variable 67mm", "44.00"),
+            ("SDXC Memory Card 128GB", "24.99"),
+            ("Memory Card Hard Case", "14.50"),
+            ("Collapsible Reflector 32-inch", "22.00"),
+            ("Smartphone Gimbal Stabilizer", "99.00"),
+            ("Cold Shoe Phone Clamp", "15.00"),
+            ("Backdrop Support Stand", "54.00"),
+            ("Green Screen Collapsible", "48.00"),
+            ("Camera Battery Dual Charger", "29.00"),
+            ("Action Camera Chest Mount", "19.99"),
+            ("Micro HDMI to HDMI Cable", "12.50"),
+            ("Gray Card White Balance Set", "11.00"),
+            ("Studio Softbox Diffuser", "46.00"),
+            ("Wireless Shutter Remote", "18.00"),
+            ("Sensor Cleaning Swabs 12-Pack", "17.50"),
+            ("Tablet Drawing Stylus", "39.00"),
+            ("Pen Display Stand Adjustable", "33.00"),
+            ("Color Calibration Tool", "149.00"),
+        ],
+    ),
+    (
+        "Books & Stationery",
+        [
+            ("Design Systems Handbook", "34.00"),
+            ("Clean Architecture Guide", "39.00"),
+            ("Typography Fundamentals", "29.00"),
+            ("Practical Python Cookbook", "42.00"),
+            ("Web Accessibility Field Guide", "28.00"),
+            ("Grid Systems in Graphic Design", "36.00"),
+            ("Sketchbook Heavyweight 160gsm", "19.50"),
+            ("Fineliner Drawing Pens 8-Pack", "15.00"),
+            ("Brush Markers Watercolor 12pc", "22.00"),
+            ("Architectural Scale Ruler", "14.00"),
+            ("Cutting Mat Self-Healing A3", "18.50"),
+            ("Brass Page Markers Set", "12.00"),
+            ("Desk Sticky Notes Dispenser", "16.00"),
+            ("Washi Tape Minimalist Set", "11.50"),
+            ("Weekly Planner Undated", "18.00"),
+            ("Habit Tracker Journal", "16.50"),
+            ("Reading Book Light Clip-On", "17.00"),
+            ("Wooden Bookends Pair", "27.00"),
+            ("Leather Bookmark Handcrafted", "11.00"),
+            ("Archival Ink Rollerball 6-Pack", "14.50"),
+            ("Mechanical Pencil 0.5mm Metal", "15.50"),
+            ("Drafting Compass Set", "21.00"),
+            ("Index Cards 300-Pack Ruled", "9.50"),
+            ("Document Portfolio Zipper A4", "24.00"),
+            ("Magnifying Glass Desk Stand", "22.50"),
+        ],
+    ),
+    (
+        "Smart Home & Lighting",
+        [
+            ("Smart LED Bulb E27 Tunable", "18.00"),
+            ("LED Light Strip 5m RGBW", "32.00"),
+            ("Smart Thermostat Wi-Fi", "129.00"),
+            ("Door & Window Sensor 2-Pack", "29.00"),
+            ("Indoor Security Camera 2K", "45.00"),
+            ("Video Doorbell Wired", "99.00"),
+            ("Smart Dimmer Switch", "34.00"),
+            ("Water Leak Sensor Alert", "24.00"),
+            ("Temperature & Humidity Sensor", "19.50"),
+            ("Sunset Projection Lamp", "23.00"),
+            ("Cordless Table Lamp Brass", "48.00"),
+            ("Under-Cabinet LED Bar 2-Pack", "28.00"),
+            ("Smart Power Strip 4-Outlet", "36.00"),
+            ("IR Universal Remote Hub", "29.99"),
+            ("Mesh Wi-Fi Router Dual-Band", "119.00"),
+            ("Ethernet Cat6 Patch Cable 5m", "11.00"),
+            ("Smart Curtain Motor", "89.00"),
+            ("Solar Garden Path Lights 4pc", "39.00"),
+            ("Digital Alarm Clock Wood", "27.00"),
+            ("White Noise Sleep Machine", "31.00"),
+        ],
+    ),
+]
+
+
+class Command(BaseCommand):
+    help = "Seeds the database with 220+ realistic demo products."
+
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--clear",
+            action="store_true",
+            help="Delete existing products before seeding.",
+        )
+
+    def handle(self, *args, **options):
+        if options["clear"]:
+            deleted, _ = Product.objects.all().delete()
+            self.stdout.write(f"Removed {deleted} existing products.")
+
+        existing_names = set(Product.objects.values_list("name", flat=True))
+        to_create = []
+
+        for category, items in CATALOG_GROUPS:
+            for name, price_str in items:
+                if name in existing_names:
+                    continue
+                slug = slugify(name)
+                to_create.append(
+                    Product(
+                        name=name,
+                        category=category,
+                        price=Decimal(price_str),
+                        image_url=f"https://picsum.photos/seed/{slug}/400/300",
+                    )
+                )
+
+        if to_create:
+            Product.objects.bulk_create(to_create)
+
+        total = Product.objects.count()
+        self.stdout.write(
+            self.style.SUCCESS(
+                f"Seeded {len(to_create)} new products (total in database: {total})."
+            )
+        )
