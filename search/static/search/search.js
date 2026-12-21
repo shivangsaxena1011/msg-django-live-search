@@ -96,7 +96,7 @@
 
             const price = document.createElement("span");
             price.className = "suggestion-price";
-            price.textContent = "$" + item.price;
+            price.textContent = "Rs. " + item.price;
 
             meta.appendChild(cat);
             meta.appendChild(price);
