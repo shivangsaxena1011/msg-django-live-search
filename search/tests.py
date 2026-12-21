@@ -53,6 +53,11 @@ class ProductSearchTests(TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertContains(res, "Please enter at least 2 characters to search.")
 
+    def test_suggest_rejects_overlong_query(self):
+        res = self.client.get(reverse("search:search_suggest"), {"q": "x" * 101})
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(res.json()["results"], [])
+
     def test_seed_demo_creates_over_200_products(self):
         out = StringIO()
         call_command("seed_demo", stdout=out)

@@ -19,8 +19,8 @@ def product_search(request):
             query = form.cleaned_data["q"]
             if query:
                 is_filtered = True
-                products = Product.objects.filter(name__icontains=query)
-                total_count = products.count()
+                products = list(Product.objects.filter(name__icontains=query))
+                total_count = len(products)
                 if total_count:
                     messages.success(
                         request,
@@ -29,15 +29,15 @@ def product_search(request):
                 else:
                     messages.info(request, f'No products matched "{query}".')
             else:
-                products = Product.objects.all()[:24]
+                products = list(Product.objects.all()[:24])
                 messages.info(request, "Showing featured catalog items. Type to search.")
         else:
-            products = Product.objects.none()
+            products = list(Product.objects.all()[:24])
             for error_list in form.errors.values():
                 for err in error_list:
                     messages.error(request, err)
     else:
-        products = Product.objects.all()[:24]
+        products = list(Product.objects.all()[:24])
 
     context = {
         "form": form,

@@ -38,7 +38,7 @@
                     <div class="search-input-group">
                         <i class="ri-search-line search-icon" aria-hidden="true"></i>
                         {{ form.q }}
-                        {% if query %}
+                        {% if form.q.value %}
                         <a href="{% url 'search:product_search' %}" class="clear-btn" aria-label="Clear search">
                             <i class="ri-close-line" aria-hidden="true"></i>
                         </a>
