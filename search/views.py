@@ -9,66 +9,62 @@ from .models import Product
 
 @require_GET
 def product_search(request):
-    has_query_param = "q" in request.GET
-    form = ProductSearchForm(request.GET if has_query_param else None)
+    submitted = "q" in request.GET
+    form = ProductSearchForm(request.GET if submitted else None)
     query = ""
     is_filtered = False
+    products = Product.objects.all()[:24]
 
-    if has_query_param:
-        if form.is_valid():
+    if submitted:
+        if not form.is_valid():
+            products = Product.objects.none()
+            for errs in form.errors.values():
+                for msg in errs:
+                    messages.error(request, msg)
+        else:
             query = form.cleaned_data["q"]
             if query:
                 is_filtered = True
-                products = list(Product.objects.filter(name__icontains=query))
-                total_count = len(products)
-                if total_count:
-                    messages.success(
-                        request,
-                        f'Found {total_count} product{"s" if total_count != 1 else ""} matching "{query}".',
-                    )
+                products = Product.objects.filter(name__icontains=query)
+                count = products.count()
+                if count:
+                    label = "product" if count == 1 else "products"
+                    messages.success(request, f'Found {count} {label} matching "{query}".')
                 else:
                     messages.info(request, f'No products matched "{query}".')
             else:
-                products = list(Product.objects.all()[:24])
                 messages.info(request, "Showing featured catalog items. Type to search.")
-        else:
-            products = list(Product.objects.all()[:24])
-            for error_list in form.errors.values():
-                for err in error_list:
-                    messages.error(request, err)
-    else:
-        products = list(Product.objects.all()[:24])
 
-    context = {
-        "form": form,
-        "query": query,
-        "products": products,
-        "is_filtered": is_filtered,
-        "catalog_total": Product.objects.count(),
-    }
-    return render(request, "search/search.html", context)
+    return render(
+        request,
+        "search/search.html",
+        {
+            "form": form,
+            "query": query,
+            "products": products,
+            "is_filtered": is_filtered,
+            "catalog_total": Product.objects.count(),
+        },
+    )
 
 
 @require_GET
 def search_suggest(request):
     form = SuggestQueryForm(request.GET)
     if not form.is_valid():
-        return JsonResponse(
-            {"query": "", "results": [], "errors": form.errors},
-            status=400,
-        )
+        return JsonResponse({"query": "", "results": [], "errors": form.errors}, status=400)
 
-    query = form.cleaned_data["q"]
-    matches = Product.objects.filter(name__icontains=query).order_by("name")[:8]
+    q = form.cleaned_data["q"]
+    rows = Product.objects.filter(name__icontains=q).order_by("name")[:8]
 
-    results = [
+    data = [
         {
-            "id": item.id,
-            "name": item.name,
-            "category": item.category,
-            "price": f"{item.price:.2f}",
-            "image_url": item.image_url,
+            "id": p.id,
+            "name": p.name,
+            "category": p.category,
+            "price": f"{p.price:.2f}",
+            "image_url": p.image_url,
         }
-        for item in matches
+        for p in rows
     ]
-    return JsonResponse({"query": query, "results": results})
+    return JsonResponse({"query": q, "results": data})

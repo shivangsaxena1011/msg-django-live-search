@@ -1,227 +1,176 @@
-(function () {
-    const form = document.querySelector(".search-form");
-    const input = document.getElementById("search-input");
-    const dropdown = document.getElementById("search-suggestions");
+const form = document.querySelector(".search-form");
+const input = document.getElementById("search-input");
+const list = document.getElementById("search-suggestions");
 
-    if (!form || !input || !dropdown) {
-        return;
-    }
+if (form && input && list) {
+    const endpoint = form.dataset.suggestUrl;
+    let debounceTimer = null;
+    let inflight = null;
+    let activeIdx = -1;
+    let items = [];
 
-    const suggestUrl = form.dataset.suggestUrl;
-    const DEBOUNCE_MS = 300;
-
-    let timerId = null;
-    let activeController = null;
-    let activeIndex = -1;
-    let currentItems = [];
-
-    function closeDropdown() {
-        dropdown.hidden = true;
-        dropdown.innerHTML = "";
+    function hideList() {
+        list.hidden = true;
+        list.innerHTML = "";
         input.setAttribute("aria-expanded", "false");
-        activeIndex = -1;
-        currentItems = [];
+        activeIdx = -1;
+        items = [];
     }
 
-    function openDropdown() {
-        dropdown.hidden = false;
-        input.setAttribute("aria-expanded", "true");
-    }
-
-    function buildHighlightedTitle(text, query) {
+    // Wrap only the matched slice in <strong> without injecting raw HTML
+    function highlightMatch(name, q) {
         const span = document.createElement("span");
         span.className = "suggestion-title";
 
-        const lowerText = text.toLowerCase();
-        const lowerQuery = query.toLowerCase();
-        const matchStart = lowerText.indexOf(lowerQuery);
-
-        if (matchStart === -1 || !query) {
-            span.textContent = text;
+        const pos = name.toLowerCase().indexOf(q.toLowerCase());
+        if (pos === -1 || !q) {
+            span.textContent = name;
             return span;
         }
 
-        const matchEnd = matchStart + query.length;
-        if (matchStart > 0) {
-            span.appendChild(document.createTextNode(text.slice(0, matchStart)));
+        if (pos > 0) {
+            span.appendChild(document.createTextNode(name.slice(0, pos)));
         }
+        const bold = document.createElement("strong");
+        bold.textContent = name.slice(pos, pos + q.length);
+        span.appendChild(bold);
 
-        const strong = document.createElement("strong");
-        strong.textContent = text.slice(matchStart, matchEnd);
-        span.appendChild(strong);
-
-        if (matchEnd < text.length) {
-            span.appendChild(document.createTextNode(text.slice(matchEnd)));
+        if (pos + q.length < name.length) {
+            span.appendChild(document.createTextNode(name.slice(pos + q.length)));
         }
         return span;
     }
 
-    function renderSuggestions(items, query) {
-        dropdown.innerHTML = "";
-        activeIndex = -1;
-        currentItems = items;
+    function pickItem(name) {
+        input.value = name;
+        hideList();
+        form.submit();
+    }
 
-        if (!items.length) {
-            const emptyLi = document.createElement("li");
-            emptyLi.className = "suggestion-empty";
-            emptyLi.textContent = "No results";
-            dropdown.appendChild(emptyLi);
-            openDropdown();
+    function showList(results, q) {
+        list.innerHTML = "";
+        activeIdx = -1;
+        items = results;
+
+        if (!results.length) {
+            const li = document.createElement("li");
+            li.className = "suggestion-empty";
+            li.textContent = "No results";
+            list.appendChild(li);
+            list.hidden = false;
+            input.setAttribute("aria-expanded", "true");
             return;
         }
 
-        items.forEach(function (item, idx) {
+        results.forEach((item, i) => {
             const li = document.createElement("li");
             li.className = "suggestion-item";
             li.setAttribute("role", "option");
             li.setAttribute("aria-selected", "false");
-            li.dataset.index = String(idx);
 
-            const main = document.createElement("div");
-            main.className = "suggestion-main";
-
+            const left = document.createElement("div");
+            left.className = "suggestion-main";
             const icon = document.createElement("i");
             icon.className = "ri-search-line";
             icon.setAttribute("aria-hidden", "true");
+            left.appendChild(icon);
+            left.appendChild(highlightMatch(item.name, q));
 
-            main.appendChild(icon);
-            main.appendChild(buildHighlightedTitle(item.name, query));
-
-            const meta = document.createElement("div");
-            meta.className = "suggestion-meta";
-
+            const right = document.createElement("div");
+            right.className = "suggestion-meta";
             const cat = document.createElement("span");
             cat.className = "suggestion-category";
             cat.textContent = item.category;
-
             const price = document.createElement("span");
             price.className = "suggestion-price";
-            price.textContent = "Rs. " + item.price;
+            price.textContent = "$" + item.price;
+            right.append(cat, price);
 
-            meta.appendChild(cat);
-            meta.appendChild(price);
-
-            li.appendChild(main);
-            li.appendChild(meta);
-
-            li.addEventListener("mousedown", function (event) {
-                // Prevent input blur from closing the list before navigation.
-                event.preventDefault();
-                selectSuggestion(item.name);
+            li.append(left, right);
+            li.addEventListener("mousedown", (e) => {
+                // Keep focus from closing the dropdown before submit runs
+                e.preventDefault();
+                pickItem(item.name);
             });
-
-            dropdown.appendChild(li);
+            list.appendChild(li);
         });
 
-        openDropdown();
+        list.hidden = false;
+        input.setAttribute("aria-expanded", "true");
     }
 
-    function selectSuggestion(name) {
-        input.value = name;
-        closeDropdown();
-        form.submit();
-    }
+    function moveSelection(next) {
+        const rows = list.querySelectorAll(".suggestion-item");
+        if (!rows.length) return;
 
-    function updateActiveItem(nextIndex) {
-        const rows = dropdown.querySelectorAll(".suggestion-item");
-        if (!rows.length) {
-            return;
-        }
-
-        rows.forEach(function (row) {
-            row.classList.remove("is-active");
-            row.setAttribute("aria-selected", "false");
+        rows.forEach((r) => {
+            r.classList.remove("is-active");
+            r.setAttribute("aria-selected", "false");
         });
 
-        if (nextIndex < 0 || nextIndex >= rows.length) {
-            activeIndex = -1;
-            return;
-        }
-
-        activeIndex = nextIndex;
-        const activeRow = rows[activeIndex];
-        activeRow.classList.add("is-active");
-        activeRow.setAttribute("aria-selected", "true");
-        activeRow.scrollIntoView({ block: "nearest" });
+        activeIdx = next;
+        const row = rows[activeIdx];
+        row.classList.add("is-active");
+        row.setAttribute("aria-selected", "true");
+        row.scrollIntoView({ block: "nearest" });
     }
 
-    async function fetchSuggestions(query) {
-        if (activeController) {
-            activeController.abort();
-        }
-        activeController = new AbortController();
+    async function loadSuggestions(q) {
+        if (inflight) inflight.abort();
+        inflight = new AbortController();
 
         try {
-            const url = suggestUrl + "?q=" + encodeURIComponent(query);
-            const response = await fetch(url, {
-                signal: activeController.signal,
+            const res = await fetch(`${endpoint}?q=${encodeURIComponent(q)}`, {
+                signal: inflight.signal,
                 headers: { Accept: "application/json" },
             });
-            if (!response.ok) {
-                closeDropdown();
+            if (!res.ok) {
+                hideList();
                 return;
             }
-            const data = await response.json();
-            renderSuggestions(data.results || [], query);
+            const payload = await res.json();
+            showList(payload.results || [], q);
         } catch (err) {
-            if (err.name !== "AbortError") {
-                closeDropdown();
-            }
+            if (err.name !== "AbortError") hideList();
         }
     }
 
-    input.addEventListener("input", function () {
-        const query = input.value.trim();
-        clearTimeout(timerId);
+    // Wait 300 ms so we don't hit the server on every keystroke
+    input.addEventListener("input", () => {
+        const q = input.value.trim();
+        clearTimeout(debounceTimer);
 
-        if (query.length < 2) {
-            if (activeController) {
-                activeController.abort();
-            }
-            closeDropdown();
+        if (q.length < 2) {
+            if (inflight) inflight.abort();
+            hideList();
             return;
         }
-
-        timerId = setTimeout(function () {
-            fetchSuggestions(query);
-        }, DEBOUNCE_MS);
+        debounceTimer = setTimeout(() => loadSuggestions(q), 300);
     });
 
-    input.addEventListener("keydown", function (event) {
-        if (dropdown.hidden) {
-            return;
-        }
+    input.addEventListener("keydown", (e) => {
+        if (list.hidden) return;
 
-        if (event.key === "ArrowDown") {
-            if (!currentItems.length) {
-                return;
-            }
-            event.preventDefault();
-            const next = activeIndex + 1 >= currentItems.length ? 0 : activeIndex + 1;
-            updateActiveItem(next);
-        } else if (event.key === "ArrowUp") {
-            if (!currentItems.length) {
-                return;
-            }
-            event.preventDefault();
-            const prev = activeIndex - 1 < 0 ? currentItems.length - 1 : activeIndex - 1;
-            updateActiveItem(prev);
-        } else if (event.key === "Enter") {
-            if (activeIndex >= 0 && currentItems[activeIndex]) {
-                event.preventDefault();
-                selectSuggestion(currentItems[activeIndex].name);
+        if (e.key === "ArrowDown" && items.length) {
+            e.preventDefault();
+            moveSelection(activeIdx + 1 >= items.length ? 0 : activeIdx + 1);
+        } else if (e.key === "ArrowUp" && items.length) {
+            e.preventDefault();
+            moveSelection(activeIdx - 1 < 0 ? items.length - 1 : activeIdx - 1);
+        } else if (e.key === "Enter") {
+            if (activeIdx >= 0 && items[activeIdx]) {
+                e.preventDefault();
+                pickItem(items[activeIdx].name);
             } else {
-                closeDropdown();
+                hideList();
             }
-        } else if (event.key === "Escape") {
-            event.preventDefault();
-            closeDropdown();
+        } else if (e.key === "Escape") {
+            e.preventDefault();
+            hideList();
         }
     });
 
-    document.addEventListener("click", function (event) {
-        if (!form.contains(event.target)) {
-            closeDropdown();
-        }
+    document.addEventListener("click", (e) => {
+        if (!form.contains(e.target)) hideList();
     });
-})();
+}
