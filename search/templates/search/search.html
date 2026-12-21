@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% if query %}{{ query }} — {% endif %}Product Search</title>
+    <title>{% if query %}{{ query }} - {% endif %}Product Search</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -12,120 +12,78 @@
     <link rel="stylesheet" href="{% static 'search/search.css' %}">
 </head>
 <body>
-    <header class="site-header">
-        <div class="container header-inner">
-            <a href="{% url 'search:product_search' %}" class="brand">
-                <i class="ri-store-2-line" aria-hidden="true"></i>
+    <header class="topbar">
+        <div class="wrap topbar-row">
+            <a href="{% url 'search:product_search' %}" class="logo">
+                <i class="ri-store-2-line"></i>
                 <span>Catalog Store</span>
             </a>
-            <span class="catalog-pill">{{ catalog_total }} products</span>
+            <span class="count-badge">{{ catalog_total }} products</span>
         </div>
     </header>
 
-    <main class="container main-content">
-        <section class="search-hero" aria-label="Product search">
-            <h1 class="hero-title">Find products fast</h1>
-            <p class="hero-subtitle">Type at least 2 characters for live suggestions, use arrow keys to navigate, or press Enter for full results.</p>
+    <main class="wrap page-body">
+        <div class="search-box-section">
+            <h1>Search products</h1>
+            <p class="subtitle">Type at least 2 characters for suggestions, or press Enter for all results.</p>
 
-            <form
-                action="{% url 'search:product_search' %}"
-                method="get"
-                class="search-form"
-                data-suggest-url="{% url 'search:search_suggest' %}"
-                novalidate
-            >
-                <div class="search-box-wrap">
-                    <div class="search-input-group">
-                        <i class="ri-search-line search-icon" aria-hidden="true"></i>
+            <form action="{% url 'search:product_search' %}" method="get" class="search-form" data-suggest-url="{% url 'search:search_suggest' %}">
+                <div class="search-wrap">
+                    <div class="input-bar">
+                        <i class="ri-search-line search-icon"></i>
                         {{ form.q }}
                         {% if form.q.value %}
-                        <a href="{% url 'search:product_search' %}" class="clear-btn" aria-label="Clear search">
-                            <i class="ri-close-line" aria-hidden="true"></i>
+                        <a href="{% url 'search:product_search' %}" class="clear-link" title="Clear">
+                            <i class="ri-close-line"></i>
                         </a>
                         {% endif %}
-                        <button type="submit" class="search-submit">Search</button>
+                        <button type="submit" class="search-btn">Search</button>
                     </div>
-
-                    <ul
-                        id="search-suggestions"
-                        class="suggestions-dropdown"
-                        role="listbox"
-                        aria-label="Product suggestions"
-                        hidden
-                    ></ul>
+                    <ul id="search-suggestions" class="dropdown" hidden></ul>
                 </div>
             </form>
 
             {% if messages %}
-            <div class="messages-stack" aria-live="polite">
+            <div class="msg-list">
                 {% for message in messages %}
-                <div class="alert alert-{{ message.tags|default:'info' }}" role="status">
-                    {% if message.tags == 'error' %}
-                        <i class="ri-error-warning-line" aria-hidden="true"></i>
-                    {% elif message.tags == 'success' %}
-                        <i class="ri-checkbox-circle-line" aria-hidden="true"></i>
-                    {% else %}
-                        <i class="ri-information-line" aria-hidden="true"></i>
-                    {% endif %}
+                <div class="msg msg-{{ message.tags|default:'info' }}">
                     <span>{{ message }}</span>
                 </div>
                 {% endfor %}
             </div>
             {% endif %}
-        </section>
+        </div>
 
-        <section class="results-section" aria-label="Search results">
-            <div class="results-header">
-                <h2 class="results-heading">
-                    {% if is_filtered %}
-                        Results for "{{ query }}"
-                    {% else %}
-                        Featured Products
+        <div class="results-top">
+            <h2>{% if query %}Results for "{{ query }}"{% else %}Featured Products{% endif %}</h2>
+            <span>{{ products|length }} item{% if products|length != 1 %}s{% endif %}</span>
+        </div>
+
+        {% if products %}
+        <div class="grid">
+            {% for product in products %}
+            <div class="card">
+                <div class="thumb">
+                    {% if product.image_url %}
+                    <img src="{{ product.image_url }}" alt="{{ product.name }}" loading="lazy">
                     {% endif %}
-                </h2>
-                <span class="results-count">
-                    {{ products|length }} item{% if products|length != 1 %}s{% endif %}
-                </span>
+                    <span class="cat-tag">{{ product.category }}</span>
+                </div>
+                <div class="card-info">
+                    <h3>{{ product.name }}</h3>
+                    <p class="price">Rs. {{ product.price }}</p>
+                </div>
             </div>
-
-            {% if products %}
-            <div class="product-grid">
-                {% for product in products %}
-                <article class="product-card">
-                    <div class="product-thumb">
-                        {% if product.image_url %}
-                        <img
-                            src="{{ product.image_url }}"
-                            alt="{{ product.name }}"
-                            loading="lazy"
-                            onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
-                        >
-                        <div class="thumb-fallback" style="display: none;">
-                            <i class="ri-image-line" aria-hidden="true"></i>
-                        </div>
-                        {% else %}
-                        <div class="thumb-fallback">
-                            <i class="ri-image-line" aria-hidden="true"></i>
-                        </div>
-                        {% endif %}
-                        <span class="category-badge">{{ product.category }}</span>
-                    </div>
-                    <div class="product-body">
-                        <h3 class="product-name">{{ product.name }}</h3>
-                        <p class="product-price">Rs. {{ product.price }}</p>
-                    </div>
-                </article>
-                {% endfor %}
-            </div>
-            {% else %}
-            <div class="empty-state">
-                <i class="ri-search-eye-line empty-icon" aria-hidden="true"></i>
-                <h3>No matching products</h3>
-                <p>Try a broader term like <strong>wireless</strong>, <strong>desk</strong>, or <strong>coffee</strong>.</p>
-                <a href="{% url 'search:product_search' %}" class="reset-link">Browse featured catalog</a>
-            </div>
-            {% endif %}
-        </section>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-box">
+            <i class="ri-search-eye-line"></i>
+            <h3>No matching products</h3>
+            <p>Try searching for wireless, desk, or coffee.</p>
+            <a href="{% url 'search:product_search' %}">Show all products</a>
+        </div>
+        {% endif %}
     </main>
 
     <script src="{% static 'search/search.js' %}" defer></script>

@@ -10,27 +10,18 @@ class ProductSearchForm(forms.Form):
             attrs={
                 "id": "search-input",
                 "class": "search-input",
-                "placeholder": "Search products, e.g. wireless mouse, desk lamp...",
+                "placeholder": "Search products...",
                 "autocomplete": "off",
-                "aria-label": "Search products",
-                "aria-autocomplete": "list",
-                "aria-controls": "search-suggestions",
-                "aria-expanded": "false",
             }
         ),
     )
 
     def clean_q(self):
-        val = self.cleaned_data.get("q", "").strip()
-        if val and len(val) < 2:
-            raise forms.ValidationError("Please enter at least 2 characters to search.")
-        return val
+        q = self.cleaned_data.get("q", "").strip()
+        if q and len(q) < 2:
+            raise forms.ValidationError("Type at least 2 characters to search.")
+        return q
 
 
 class SuggestQueryForm(forms.Form):
-    q = forms.CharField(
-        required=True,
-        min_length=2,
-        max_length=100,
-        strip=True,
-    )
+    q = forms.CharField(required=True, min_length=2, max_length=100, strip=True)
