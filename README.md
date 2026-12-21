@@ -2,7 +2,7 @@
 
 A reusable Django 5 product live-search component with debounced autocomplete suggestions, keyboard navigation, server-side form validation, and a full search results page.
 
-**Live Demo:** `<your-render-url-here>`
+**Live Demo:** https://msg-django-live-search.onrender.com/
 
 ## Features
 
